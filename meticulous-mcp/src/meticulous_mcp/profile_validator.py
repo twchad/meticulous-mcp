@@ -27,6 +27,11 @@ import jsonschema
 from jsonschema import ValidationError
 
 
+# Usable piston stroke in mm. The machine converts piston_position trigger
+# values from percent to mm with this (MAX_PISTON_POSITION - 2 in its backend).
+USABLE_STROKE_MM = 73
+
+
 class ValidationLevel(Enum):
     """Controls which checks are run during profile validation.
 
@@ -978,6 +983,7 @@ class ProfileValidator:
                             if isinstance(trigger, dict):
                                 if "relative" not in trigger or trigger.get("relative") is None:
                                     warnings.append(f"Stage '{stage_name}' exit trigger {idx+1} ({trigger.get('type', 'unknown')}) is missing 'relative' field - will be normalized to false. The machine requires 'relative' to always be present in exit triggers.")
+                                warnings.extend(self._lint_piston_trigger(profile, stage_name, trigger))
                     
                     # Check dynamics
                     dynamics = stage.get("dynamics")
@@ -1100,6 +1106,38 @@ class ProfileValidator:
                                             warnings.append(f"Stage '{stage.get('name', 'unknown')}' references variable '${var_key}' but it's not defined in variables")
 
         return warnings
+
+    def _lint_piston_trigger(self, profile: Dict[str, Any], stage_name: str, trigger: Dict[str, Any]) -> List[str]:
+        """Spell out in mm where a piston_position trigger fires.
+
+        The value is a percentage, but a value meant as mm looks just as
+        plausible, so the only useful check is to show the converted position.
+        """
+        if trigger.get("type") != "piston_position":
+            return []
+
+        value = trigger.get("value")
+        if isinstance(value, str) and value.startswith("$"):
+            value = next(
+                (v.get("value") for v in profile.get("variables") or [] if isinstance(v, dict) and v.get("key") == value[1:]),
+                None,
+            )
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return []
+
+        if not 0 <= value <= 100:
+            return [
+                f"Stage '{stage_name}' has a piston_position trigger of {value} - the value is percent of the usable stroke "
+                f"and should be 0-100. To convert from mm, use mm / {USABLE_STROKE_MM / 100}."
+            ]
+        travel = "of travel in this stage" if trigger.get("relative") else "piston position"
+        message = (
+            f"Stage '{stage_name}' has a piston_position trigger of {value}% of the usable stroke = "
+            f"{value / 100 * USABLE_STROKE_MM:.1f} mm {travel}."
+        )
+        if 0 < value <= USABLE_STROKE_MM:
+            message += f" If you meant {value} mm, use {value / USABLE_STROKE_MM * 100:.1f}."
+        return [message]
 
     def advise(self, profile: Dict[str, Any]) -> List[str]:
         """Return opt-in design guidance for a profile.

@@ -56,7 +56,7 @@ class StageInput(BaseModel):
         default="linear", description="Interpolation method: 'none', 'linear', or 'curve'"
     )
     exit_triggers: List[Dict[str, Any]] = Field(
-        description="List of exit trigger dictionaries. Each trigger must contain 'type' and 'value'. Optional fields: 'relative' (boolean, whether value is relative to stage start), 'comparison' (string, '>=' or '<=' to transition based on sensor readings). If multiple triggers are present, the stage will exit as soon as the FIRST condition is met (logical OR). Example: [{'type': 'weight', 'value': 30, 'comparison': '>='}] exits when weight reaches or exceeds 30g."
+        description="List of exit trigger dictionaries. Each trigger must contain 'type' and 'value'. Optional fields: 'relative' (boolean, whether value is relative to stage start), 'comparison' (string, '>=' or '<=' to transition based on sensor readings). If multiple triggers are present, the stage will exit as soon as the FIRST condition is met (logical OR). Example: [{'type': 'weight', 'value': 30, 'comparison': '>='}] exits when weight reaches or exceeds 30g. Note: 'piston_position' values are percent of the usable stroke (0-100), not mm."
     )
     limits: Optional[List[Dict[str, Any]]] = Field(
         default=None, description="Optional list of limit dictionaries with 'type' and 'value' (can be number or variable reference like '$flow_1')"

@@ -136,6 +136,8 @@ def create_profile(input_data: str) -> Dict[str, Any]:
               "description": "Detailed notes"  // optional — longer profile description
             }
 
+    `piston_position` exit trigger values are percentages of the usable stroke (0-100), not mm.
+
     IMAGE NOTE: Images are fetched/read and resized by the MCP server, not the client.
     Large images are automatically compressed to fit the machine's 1MB upload limit.
     - HTTP(S) URL (recommended): Fetched server-side. If the server runs in Docker,
@@ -207,6 +209,7 @@ def update_profile(update_data: str) -> Dict[str, Any]:
             }
 
     At minimum, profile_id must be provided. All other fields are optional.
+    `piston_position` exit trigger values are percentages of the usable stroke (0-100), not mm.
 
     IMAGE NOTE: Images are fetched/read and resized by the MCP server, not the client.
     Large images are automatically compressed to fit the machine's 1MB upload limit.
@@ -401,6 +404,7 @@ Machine-specific physics, firmware behaviors, and control axioms for the Meticul
   - `relative: true` = measured from **stage start** (e.g. time = stage duration, weight = gain during this stage, piston_position = travel since stage start)
   - `relative: false` = measured as **absolute value** (e.g. time = total shot clock, weight = total in cup, pressure = absolute sensor reading)
   - **Defaults to `false` if omitted**, which is rarely the desired behavior. A time trigger at 5s with `relative: false` fires against the global shot clock, not stage duration. Always set `relative` explicitly on every trigger.
+- **`piston_position` Triggers Are Percent, Not Millimeters:** The trigger value is a percentage (0-100) of the usable ~73mm stroke. The machine converts it as `value / 100 * 73`, so a value of 49 exits at 35.8mm, not at 49mm. To exit at a physical position, use `mm / 0.73`. This applies to relative triggers too. Telemetry (`motor_position`) and the debug log's `trigger_value` are in millimeters. `power` is also a percentage; `pressure` (bar), `flow` (ml/s), `weight` (g) and `time` (s) are physical units.
 
 ## 4. Stage Transitions
 
@@ -414,7 +418,7 @@ Machine-specific physics, firmware behaviors, and control axioms for the Meticul
 
 ## 6. Piston Travel & Seal Break
 
-- **Maximum Travel:** The piston has a physical maximum travel of ~75mm (usable range ~73mm). Beyond this, the piston bottoms out against the end of the cylinder.
+- **Maximum Travel:** The piston has a physical maximum travel of ~75mm (usable range ~73mm, which is 100% for a `piston_position` exit trigger). Beyond this, the piston bottoms out against the end of the cylinder.
 - **Piston Reversal:** During a shot, the piston only advances forward. A reversal indicates a high probability that the puck has unseated from the basket wall. The higher the pressure at the time of reversal, the more likely the seal has broken.
 - **Failure Cascade:** When the piston bottoms out and the puck unseats: (1) motor speed goes negative (earliest signal), (2) piston position begins decreasing, (3) motor power ramps rapidly toward 100% as the controller fights the reversal, (4) pressure collapses along a characteristic depressurization curve, (5) flow drops to zero.
 - **Telemetry Signature (in order of appearance):** Negative motor speed → piston position decrease → motor power ramp to 100% → pressure decay below setpoint → flow drops to zero. The speed signal fires before the position change is large enough to measure reliably, making it the earliest detector.
@@ -757,7 +761,7 @@ When defining a variable in the top-level `variables` array, the `type` field mu
 - **power**: Power control (percentage)
 - **weight**: Weight-based values (grams)
 - **time**: Time-based values (seconds)
-- **piston_position**: Piston position control
+- **piston_position**: Piston position (percentage of the usable stroke when used in an exit trigger, not mm)
 
 ### Variable Structure
 
