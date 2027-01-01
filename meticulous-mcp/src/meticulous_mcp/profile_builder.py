@@ -61,7 +61,8 @@ def create_exit_trigger(
     
     Args:
         trigger_type: Type: "weight", "pressure", "flow", "time", "piston_position", "power", "user_interaction"
-        value: Trigger value (number or variable reference like "$pressure_1")
+        value: Trigger value (number or variable reference like "$pressure_1").
+            "piston_position" values are percent of the usable stroke (0-100), not mm.
         relative: Whether the value is relative
         comparison: Comparison operator: ">=" or "<="
         

@@ -2503,3 +2503,41 @@ def test_validator_constructor_strict_level(sample_schema):
     is_valid, errors = strict_validator.validate(profile)  # No level arg — uses STRICT default
     assert not is_valid
     assert any("emoji" in e.lower() for e in errors)
+
+
+@pytest.mark.parametrize(
+    "value, relative, expected",
+    [
+        (49, False, "35.8 mm piston position"),
+        (38, True, "27.7 mm of travel in this stage"),
+        ("$fill_stop", False, "35.8 mm piston position"),
+        (120, False, "should be 0-100"),
+        (-1, False, "should be 0-100"),
+        ("$undefined", False, None),
+    ],
+)
+def test_lint_piston_position_trigger_is_percent(validator, value, relative, expected):
+    """piston_position triggers are percent of stroke, so lint shows the position in mm."""
+    profile = {
+        "name": "Test Profile",
+        "id": "test-id",
+        "variables": [{"name": "Fill stop", "key": "fill_stop", "type": "piston_position", "value": 49}],
+        "stages": [
+            {
+                "name": "Fill",
+                "key": "fill",
+                "type": "flow",
+                "dynamics": {"points": [[0, 4]], "over": "time"},
+                "exit_triggers": [
+                    {"type": "piston_position", "value": value, "relative": relative, "comparison": ">="},
+                    {"type": "time", "value": 49, "relative": True, "comparison": ">="},
+                ],
+                "limits": [],
+            }
+        ],
+    }
+    hits = [w for w in validator.lint(profile) if "piston_position trigger" in w]
+    if expected is None:
+        assert hits == []
+    else:
+        assert len(hits) == 1 and expected in hits[0]
